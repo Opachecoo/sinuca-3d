@@ -1,0 +1,1546 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sinuca Bola 8 3D - Edição Natalina</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 UMD Clássico (100% compatível com iframe/preview) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #0b1120;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      touch-action: none;
+    }
+    canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+    .glass {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    .power-bar-fill {
+      background: linear-gradient(to top, #10b981 0%, #facc15 55%, #ef4444 100%);
+      transition: height 0.04s linear;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="text-slate-100">
+
+  <!-- Container do Canvas WebGL 3D -->
+  <div id="canvas-container"></div>
+
+  <!-- =========================================================
+       HUD SUPERIOR (Placar, Turno e Botões Rápidos)
+       ========================================================= -->
+  <div id="topHud" class="fixed top-0 left-0 right-0 z-20 pointer-events-none p-2 sm:p-3 flex flex-col items-center gap-2">
+    <div class="w-full max-w-5xl flex flex-wrap items-center justify-between gap-2">
+      <!-- Placar Jogador 1 -->
+      <div id="p1Card" class="glass pointer-events-auto rounded-2xl px-3 py-1.5 flex items-center gap-2.5 border-2 border-amber-400/80 transition">
+        <div class="w-3 h-3 rounded-full bg-amber-400 shadow-[0_0_8px_#facc15]"></div>
+        <div>
+          <div class="text-[11px] font-extrabold text-amber-200 leading-tight" id="p1Name">Jogador 1</div>
+          <div class="text-[10px] text-slate-300 leading-tight" id="p1Group">Grupo: Aberto</div>
+        </div>
+        <div id="p1Score" class="text-lg font-black text-white ml-1">0</div>
+      </div>
+
+      <!-- Status Central -->
+      <div class="glass pointer-events-auto rounded-full px-4 py-1.5 text-center">
+        <div id="turnText" class="text-xs sm:text-sm font-extrabold text-emerald-300 tracking-wide">🎄 Vez do Jogador 1</div>
+        <div id="roomBadge" class="hidden text-[10px] text-amber-200 font-bold cursor-pointer hover:underline" title="Clique para copiar o código">Sala: ---</div>
+      </div>
+
+      <!-- Placar Jogador 2 / CPU -->
+      <div id="p2Card" class="glass pointer-events-auto rounded-2xl px-3 py-1.5 flex items-center gap-2.5 border-2 border-transparent opacity-80 transition">
+        <div id="p2Score" class="text-lg font-black text-white mr-1">0</div>
+        <div class="text-right">
+          <div class="text-[11px] font-extrabold text-sky-200 leading-tight" id="p2Name">CPU Natalina</div>
+          <div class="text-[10px] text-slate-300 leading-tight" id="p2Group">Grupo: Aberto</div>
+        </div>
+        <div class="w-3 h-3 rounded-full bg-sky-400"></div>
+      </div>
+    </div>
+
+    <!-- Barra de Ferramentas -->
+    <div class="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5">
+      <button id="menuBtn" class="glass hover:bg-slate-800/90 text-[11px] font-bold px-3 py-1.5 rounded-full transition text-amber-300 cursor-pointer">
+        🏠 Menu
+      </button>
+      <button id="camToggleBtn" class="glass hover:bg-slate-800/90 text-[11px] font-bold px-3 py-1.5 rounded-full transition text-amber-100 cursor-pointer">
+        🎥 Mira (Segue Taco)
+      </button>
+      <button id="openSkinsBtn" class="glass hover:bg-slate-800/90 text-[11px] font-bold px-3 py-1.5 rounded-full transition text-emerald-300 cursor-pointer border border-emerald-400/30">
+        🎨 Skins
+      </button>
+      <button id="soundBtn" class="glass hover:bg-slate-800/90 text-[11px] font-bold px-3 py-1.5 rounded-full transition text-sky-200 cursor-pointer">
+        🔊 Som: ON
+      </button>
+      <button id="jingleBtn" class="glass hover:bg-slate-800/90 text-[11px] font-bold px-3 py-1.5 rounded-full transition text-red-200 cursor-pointer">
+        🔔 Sininhos: OFF
+      </button>
+      <button id="resetBtn" class="glass hover:bg-red-900/70 text-[11px] font-bold px-3 py-1.5 rounded-full transition text-red-200 cursor-pointer">
+        🔄 Novo Jogo
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       BARRA VERTICAL DE FORÇA (Lateral Direita)
+       ========================================================= -->
+  <div id="powerMeterWrap" class="fixed right-3 sm:right-5 top-1/2 -translate-y-1/2 z-20 pointer-events-none flex flex-col items-center gap-2">
+    <div id="powerPctLabel" class="glass text-[11px] font-black text-amber-200 px-2 py-0.5 rounded-full">0%</div>
+    <div class="w-4 sm:w-5 h-44 sm:h-52 rounded-full bg-slate-950/75 border border-white/25 overflow-hidden relative shadow-xl">
+      <div id="powerBarFill" class="power-bar-fill w-full absolute bottom-0 left-0 rounded-full" style="height: 0%;"></div>
+    </div>
+    <div class="text-[9px] font-bold uppercase tracking-wider text-slate-200 drop-shadow">Força</div>
+  </div>
+
+  <!-- Dica Inferior de Controle -->
+  <div class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 pointer-events-none glass rounded-full px-4 py-1 text-[10px] sm:text-xs text-slate-200 font-medium text-center whitespace-nowrap">
+    Mova o mouse para mirar • <span class="text-amber-300 font-bold">Clique e arraste para baixo</span> para forçar e solte para tacar • Botão direito orbita
+  </div>
+
+  <!-- Toast de Mensagens -->
+  <div id="toast" class="fixed bottom-12 left-1/2 -translate-x-1/2 z-40 pointer-events-none hidden glass rounded-full px-4 py-1.5 text-xs font-extrabold text-amber-200 border border-amber-400/40 shadow-2xl">
+  </div>
+
+  <!-- =========================================================
+       MENU PRINCIPAL (Tela Inicial sobre a Mesa 3D)
+       ========================================================= -->
+  <div id="mainMenuOverlay" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[3px] p-3 sm:p-4 overflow-y-auto">
+    <div class="glass animate-fade rounded-3xl p-5 sm:p-6 w-full max-w-2xl border border-amber-400/40 flex flex-col gap-4 my-auto">
+      <!-- Título -->
+      <div class="text-center">
+        <div class="text-3xl mb-1">🎄🎱❄️</div>
+        <h1 class="text-2xl sm:text-3xl font-black text-amber-200 tracking-tight">Sinuca Bola 8 3D</h1>
+        <p class="text-xs sm:text-sm text-emerald-300 font-bold">Edição Especial Natalina</p>
+      </div>
+
+      <!-- Escolha de Modo de Jogo -->
+      <div class="bg-slate-950/55 rounded-2xl p-3 border border-white/10">
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-200 mb-2">🎮 Modo de Jogo</div>
+        <div class="grid grid-cols-3 gap-2">
+          <button data-mode="cpu" class="mode-select-btn p-2 rounded-xl border border-amber-400 bg-amber-500/20 text-amber-100 text-xs font-extrabold transition cursor-pointer">
+            🤖 Contra CPU
+          </button>
+          <button data-mode="local" class="mode-select-btn p-2 rounded-xl border border-slate-600/80 bg-slate-800/80 text-slate-200 text-xs font-extrabold transition cursor-pointer">
+            👥 2 Jogadores
+          </button>
+          <button data-mode="online" class="mode-select-btn p-2 rounded-xl border border-slate-600/80 bg-slate-800/80 text-slate-200 text-xs font-extrabold transition cursor-pointer">
+            🌐 Online (Sala)
+          </button>
+        </div>
+        <!-- Painel de Sala Online -->
+        <div id="onlineRoomPanel" class="hidden mt-2.5 flex flex-wrap items-center gap-2">
+          <input id="roomCodeInput" type="text" maxlength="8" placeholder="Código da sala (ex: NATAL8)" class="flex-1 min-w-[140px] bg-slate-900/90 border border-slate-600 rounded-xl px-3 py-1.5 text-xs font-bold text-amber-200 uppercase outline-none focus:border-amber-400" />
+          <button id="createRoomBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl cursor-pointer transition">
+            Criar Sala
+          </button>
+          <span class="text-[10px] text-slate-400">Use o mesmo código em duas abas/janelas para sincronizar via BroadcastChannel/sala.</span>
+        </div>
+      </div>
+
+      <!-- Seletor Visual de 5 Skins de Tacos -->
+      <div class="bg-slate-950/55 rounded-2xl p-3 border border-white/10">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-200">🪄 Skins de Tacos (5 Opções)</span>
+          <span id="menuSelectedCueLabel" class="text-[11px] font-bold text-emerald-300">Clássico</span>
+        </div>
+        <div id="menuCueSkinsList" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+      </div>
+
+      <!-- Skins Rápidas de Bolas e Feltro -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="bg-slate-950/55 rounded-2xl p-3 border border-white/10">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-200 mb-2">🎱 Skins de Bolas</div>
+          <div id="menuBallSkinsList" class="grid grid-cols-2 gap-1.5"></div>
+        </div>
+        <div class="bg-slate-950/55 rounded-2xl p-3 border border-white/10">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-200 mb-2">🧵 Cor do Feltro</div>
+          <div id="menuFeltSkinsList" class="grid grid-cols-3 gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Botão Jogar -->
+      <button id="startGameBtn" class="w-full bg-gradient-to-b from-emerald-500 to-emerald-700 hover:from-emerald-400 hover:to-emerald-600 active:scale-[0.99] text-white font-black text-base py-3 rounded-2xl shadow-xl border border-emerald-300/40 transition cursor-pointer">
+        ▶️ Jogar Agora
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL RÁPIDO DE SKINS (Durante a Partida)
+       ========================================================= -->
+  <div id="skinsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/55 backdrop-blur-sm p-4">
+    <div class="glass animate-fade rounded-3xl p-5 w-full max-w-xl border border-emerald-400/40 flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-black text-amber-200">🎨 Personalizar Mesa e Taco</h2>
+        <button id="closeSkinsBtn" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold px-3 py-1 rounded-full cursor-pointer">Fechar</button>
+      </div>
+      <div>
+        <div class="text-[11px] font-extrabold uppercase text-amber-200 mb-1.5">Tacos</div>
+        <div id="modalCueSkinsList" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <div class="text-[11px] font-extrabold uppercase text-amber-200 mb-1.5">Bolas</div>
+          <div id="modalBallSkinsList" class="grid grid-cols-2 gap-1.5"></div>
+        </div>
+        <div>
+          <div class="text-[11px] font-extrabold uppercase text-amber-200 mb-1.5">Feltro</div>
+          <div id="modalFeltSkinsList" class="grid grid-cols-3 gap-1.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL DE FIM DE JOGO
+       ========================================================= -->
+  <div id="gameOverModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+    <div class="glass animate-fade rounded-3xl p-6 w-full max-w-sm border border-amber-400/50 text-center flex flex-col gap-3">
+      <div class="text-4xl">🏆🎄</div>
+      <h2 id="winnerTitle" class="text-2xl font-black text-amber-200">Vitória!</h2>
+      <p id="winnerDesc" class="text-xs text-slate-200"></p>
+      <div class="flex gap-2 mt-2">
+        <button id="playAgainBtn" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm py-2.5 rounded-xl cursor-pointer transition">
+          🔄 Jogar Novamente
+        </button>
+        <button id="backToMenuFromEndBtn" class="bg-slate-800 hover:bg-slate-700 text-amber-200 font-bold text-sm px-4 py-2.5 rounded-xl cursor-pointer transition">
+          🏠 Menu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       SCRIPT PRINCIPAL (Three.js + Física + Áudio + IA + UI)
+       ========================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // CONSTANTES DA MESA E FÍSICA
+      // =========================================================================
+      const TABLE_W = 14;         // Largura útil do feltro (eixo X)
+      const TABLE_H = 7;          // Profundidade útil do feltro (eixo Z)
+      const HALF_W = TABLE_W / 2;
+      const HALF_H = TABLE_H / 2;
+      const BALL_R = 0.23;        // Raio das bolas 3D
+      const POCKET_R = 0.44;      // Raio de captura das caçapas
+      const FRICTION = 0.986;     // Atrito por frame
+      const WALL_BOUNCE = 0.80;   // Restituição das tabelas
+      const STOP_SPEED = 0.012;   // Limiar de parada
+
+      // Posições das 6 caçapas
+      const POCKETS = [
+        { x: -HALF_W + 0.08, z: -HALF_H + 0.08 },
+        { x: 0,              z: -HALF_H - 0.04 },
+        { x: HALF_W - 0.08,  z: -HALF_H + 0.08 },
+        { x: -HALF_W + 0.08, z: HALF_H - 0.08 },
+        { x: 0,              z: HALF_H + 0.04 },
+        { x: HALF_W - 0.08,  z: HALF_H - 0.08 }
+      ];
+
+      // Cores clássicas das bolas (1 a 15)
+      const BALL_COLORS = {
+        1: '#eab308', 2: '#2563eb', 3: '#dc2626', 4: '#7c3aed',
+        5: '#ea580c', 6: '#16a34a', 7: '#881337', 8: '#111827',
+        9: '#eab308', 10: '#2563eb', 11: '#dc2626', 12: '#7c3aed',
+        13: '#ea580c', 14: '#16a34a', 15: '#881337'
+      };
+
+      // Catálogo de Skins
+      const CUE_SKINS = [
+        { id: 'classic', label: 'Clássico', desc: 'Madeira natural', preview: 'linear-gradient(90deg, #2a1408 0%, #deb887 78%, #0284c7 100%)' },
+        { id: 'candy',   label: 'Bengala Doce', desc: 'Natalino listrado', preview: 'repeating-linear-gradient(120deg, #dc2626 0 7px, #ffffff 7px 14px, #facc15 14px 16px)' },
+        { id: 'gold',    label: 'Dourado Real', desc: 'Ouro metálico', preview: 'linear-gradient(90deg, #78350f 0%, #facc15 55%, #fef08a 100%)' },
+        { id: 'ice',     label: 'Gelo Ártico', desc: 'Azul cristal', preview: 'linear-gradient(90deg, #0c4a6e 0%, #7dd3fc 70%, #e0f2fe 100%)' },
+        { id: 'carbon',  label: 'Carbono Pro', desc: 'Preto fosco', preview: 'linear-gradient(90deg, #09090b 0%, #1f2937 68%, #ef4444 100%)' }
+      ];
+      const BALL_SKINS = [
+        { id: 'classic',   label: 'Clássico' },
+        { id: 'christmas', label: 'Natalino' },
+        { id: 'gold',      label: 'Ouro' },
+        { id: 'ice',       label: 'Cristal' }
+      ];
+      const FELT_SKINS = [
+        { id: 'emerald', label: 'Verde', hex: '#0f6b46' },
+        { id: 'red',     label: 'Natal', hex: '#7f1d1d' },
+        { id: 'blue',    label: 'Noite', hex: '#1e3a8a' }
+      ];
+
+      // =========================================================================
+      // ESTADO DO JOGO
+      // =========================================================================
+      let gameMode = 'cpu';       // 'cpu' | 'local' | 'online'
+      let roomCode = '';
+      let broadcastChan = null;
+
+      let activeCueSkin = 'classic';
+      let activeBallSkin = 'classic';
+      let activeFeltSkin = 'emerald';
+
+      let balls = [];
+      let cueBall = null;
+      let isSimulating = false;
+      let gameOver = false;
+      let currentPlayer = 1;
+      let playerGroups = { 1: null, 2: null }; // 'solid' | 'stripe' | null
+      let scores = { 1: 0, 2: 0 };
+      let pocketedThisTurn = [];
+      let cueBallPocketedThisTurn = false;
+      let cpuTimer = null;
+
+      // Controle de Mira e Tacada por Clique-e-Arraste
+      let aimAngle = 0;           // Radianos (0 = apontando para +X)
+      let isCharging = false;
+      let chargeStartY = 0;
+      let chargePower = 0;        // 0..100
+      let cueShotAnim = 0;        // Animação do golpe para frente
+
+      // Controle de Câmera
+      const CAM_MODES = ['aim', 'overview', 'top'];
+      const CAM_LABELS = {
+        aim: '🎥 Mira (Segue Taco)',
+        overview: '🎥 Visão 3D',
+        top: '🎥 Topo 2D'
+      };
+      let camMode = 'aim';
+      let orbitYaw = 0;
+      let orbitPitch = 0.56;
+      let orbitDist = 20;
+      let isRightDragging = false;
+      let lastDragX = 0;
+      let lastDragY = 0;
+      let menuOrbitAngle = 0;
+
+      // =========================================================================
+      // ÁUDIO SINTETIZADO (Web Audio API)
+      // =========================================================================
+      let audioCtx = null;
+      let soundEnabled = true;
+      let jingleEnabled = false;
+      let jingleInterval = null;
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+
+      function playTone(freq, duration, type, volume, endFreq) {
+        if (!soundEnabled) return;
+        try {
+          ensureAudio();
+          if (!audioCtx) return;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type || 'sine';
+          const now = audioCtx.currentTime;
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+          gain.gain.setValueAtTime(volume || 0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + duration);
+        } catch (e) {}
+      }
+
+      function playCueHitSound(powerRatio) {
+        const vol = 0.08 + powerRatio * 0.22;
+        playTone(260 + powerRatio * 140, 0.09, 'triangle', vol, 75);
+      }
+
+      function playBallClickSound(speed) {
+        const vol = Math.min(0.22, Math.max(0.02, speed * 0.28));
+        playTone(1350 + Math.random() * 450, 0.045, 'sine', vol, 520);
+      }
+
+      function playRailSound(speed) {
+        const vol = Math.min(0.16, Math.max(0.02, speed * 0.22));
+        playTone(180 + Math.random() * 60, 0.07, 'square', vol * 0.5, 65);
+      }
+
+      function playPocketSound() {
+        playTone(220, 0.18, 'triangle', 0.16, 95);
+        setTimeout(() => playTone(150, 0.22, 'sine', 0.14, 65), 75);
+      }
+
+      function toggleJingles() {
+        jingleEnabled = !jingleEnabled;
+        const btn = document.getElementById('jingleBtn');
+        btn.textContent = jingleEnabled ? '🔔 Sininhos: ON' : '🔔 Sininhos: OFF';
+        if (jingleEnabled) {
+          ensureAudio();
+          const notes = [659, 659, 659, 659, 659, 659, 659, 784, 523, 587, 659];
+          let idx = 0;
+          jingleInterval = setInterval(() => {
+            if (!soundEnabled || !jingleEnabled) return;
+            playTone(notes[idx % notes.length], 0.22, 'sine', 0.045);
+            idx++;
+          }, 420);
+        } else if (jingleInterval) {
+          clearInterval(jingleInterval);
+          jingleInterval = null;
+        }
+      }
+
+      // =========================================================================
+      // INICIALIZAÇÃO THREE.JS
+      // =========================================================================
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b1526);
+      scene.fog = new THREE.FogExp2(0x0b1526, 0.018);
+
+      const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 120);
+      camera.position.set(0, 9, 16);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+      container.appendChild(renderer.domElement);
+
+      const currentLookAt = new THREE.Vector3(0, 0, 0);
+
+      // Iluminação Natalina Aconchegante
+      const ambientLight = new THREE.AmbientLight(0xfff4e0, 0.55);
+      scene.add(ambientLight);
+
+      const mainSpot = new THREE.DirectionalLight(0xfff8e7, 1.05);
+      mainSpot.position.set(4, 18, 6);
+      mainSpot.castShadow = true;
+      mainSpot.shadow.mapSize.width = 2048;
+      mainSpot.shadow.mapSize.height = 2048;
+      mainSpot.shadow.camera.near = 2;
+      mainSpot.shadow.camera.far = 40;
+      mainSpot.shadow.camera.left = -12;
+      mainSpot.shadow.camera.right = 12;
+      mainSpot.shadow.camera.top = 12;
+      mainSpot.shadow.camera.bottom = -12;
+      scene.add(mainSpot);
+
+      const warmLamp = new THREE.PointLight(0xffd28a, 0.9, 28);
+      warmLamp.position.set(0, 7.5, 0);
+      scene.add(warmLamp);
+
+      const fireplaceLight = new THREE.PointLight(0xff6b2b, 1.8, 22);
+      fireplaceLight.position.set(-10.5, 1.6, -9);
+      scene.add(fireplaceLight);
+
+      // =========================================================================
+      // TEXTURAS PROCEDURAIS (CanvasTexture)
+      // =========================================================================
+      function createFeltTexture(hexColor) {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = hexColor;
+        ctx.fillRect(0, 0, c.width, c.height);
+        for (let i = 0; i < 6500; i++) {
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.045)';
+          ctx.fillRect(Math.random() * c.width, Math.random() * c.height, 2, 2);
+        }
+        // Linha de saída
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(c.width * 0.25, 0);
+        ctx.lineTo(c.width * 0.25, c.height);
+        ctx.stroke();
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      function createWoodTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#4a2511';
+        ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 90; i++) {
+          ctx.strokeStyle = i % 2 === 0 ? 'rgba(25,10,4,0.25)' : 'rgba(110,60,30,0.18)';
+          ctx.lineWidth = 1 + Math.random() * 2;
+          ctx.beginPath();
+          const y = (i / 90) * 256;
+          ctx.moveTo(0, y);
+          ctx.bezierCurveTo(85, y + (Math.random() - 0.5) * 14, 170, y + (Math.random() - 0.5) * 14, 256, y);
+          ctx.stroke();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      function createCueCandyTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.fillStyle = '#dc2626';
+        for (let i = -256; i < 512; i += 44) {
+          ctx.beginPath();
+          ctx.moveTo(i, 0); ctx.lineTo(i + 20, 0);
+          ctx.lineTo(i - 80, 256); ctx.lineTo(i - 100, 256);
+          ctx.closePath();
+          ctx.fill();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      function createBallTexture(num, skin) {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 256;
+        const ctx = c.getContext('2d');
+
+        if (num === 0) {
+          // Bola Branca
+          ctx.fillStyle = skin === 'ice' ? '#e0f2fe' : '#f8fafc';
+          ctx.fillRect(0, 0, 512, 256);
+          ctx.fillStyle = skin === 'christmas' ? '#dc2626' : '#0284c7';
+          ctx.beginPath(); ctx.arc(256, 128, 12, 0, Math.PI * 2); ctx.fill();
+          return new THREE.CanvasTexture(c);
+        }
+
+        let baseColor = BALL_COLORS[num] || '#dc2626';
+        if (skin === 'christmas') {
+          baseColor = num === 8 ? '#0f172a' : (num % 2 === 0 ? '#15803d' : '#b91c1c');
+        } else if (skin === 'gold') {
+          baseColor = num === 8 ? '#111827' : '#d97706';
+        } else if (skin === 'ice') {
+          baseColor = num === 8 ? '#0f172a' : (num % 2 === 0 ? '#0284c7' : '#38bdf8');
+        }
+
+        const isStripe = num > 8;
+        if (isStripe) {
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(0, 0, 512, 256);
+          ctx.fillStyle = baseColor;
+          ctx.fillRect(0, 62, 512, 132);
+        } else {
+          ctx.fillStyle = baseColor;
+          ctx.fillRect(0, 0, 512, 256);
+        }
+
+        // Decoração dourada natalina
+        if (skin === 'christmas' && num !== 8) {
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.moveTo(0, 62); ctx.lineTo(512, 62); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, 194); ctx.lineTo(512, 194); ctx.stroke();
+        }
+
+        // Círculos brancos com número
+        [128, 384].forEach(cx => {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(cx, 128, 38, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 42px Arial, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(num), cx, 130);
+        });
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // =========================================================================
+      // CONSTRUÇÃO DA MESA 3D
+      // =========================================================================
+      const feltMaterial = new THREE.MeshStandardMaterial({
+        map: createFeltTexture(FELT_SKINS[0].hex),
+        roughness: 0.88,
+        metalness: 0.04
+      });
+      const feltMesh = new THREE.Mesh(new THREE.BoxGeometry(TABLE_W, 0.2, TABLE_H), feltMaterial);
+      feltMesh.position.y = -0.1;
+      feltMesh.receiveShadow = true;
+      scene.add(feltMesh);
+
+      const woodMat = new THREE.MeshStandardMaterial({
+        map: createWoodTexture(),
+        roughness: 0.32,
+        metalness: 0.1
+      });
+      const brassMat = new THREE.MeshStandardMaterial({
+        color: 0xf59e0b,
+        metalness: 0.85,
+        roughness: 0.22
+      });
+
+      // Moldura / Tabelas da Mesa
+      const railT = 0.65;
+      const railH = 0.58;
+      const topRail = new THREE.Mesh(new THREE.BoxGeometry(TABLE_W + railT * 2, railH, railT), woodMat);
+      topRail.position.set(0, 0.12, -HALF_H - railT / 2);
+      topRail.receiveShadow = true; topRail.castShadow = true;
+      scene.add(topRail);
+
+      const botRail = new THREE.Mesh(new THREE.BoxGeometry(TABLE_W + railT * 2, railH, railT), woodMat);
+      botRail.position.set(0, 0.12, HALF_H + railT / 2);
+      botRail.receiveShadow = true; botRail.castShadow = true;
+      scene.add(botRail);
+
+      const leftRail = new THREE.Mesh(new THREE.BoxGeometry(railT, railH, TABLE_H), woodMat);
+      leftRail.position.set(-HALF_W - railT / 2, 0.12, 0);
+      leftRail.receiveShadow = true; leftRail.castShadow = true;
+      scene.add(leftRail);
+
+      const rightRail = new THREE.Mesh(new THREE.BoxGeometry(railT, railH, TABLE_H), woodMat);
+      rightRail.position.set(HALF_W + railT / 2, 0.12, 0);
+      rightRail.receiveShadow = true; rightRail.castShadow = true;
+      scene.add(rightRail);
+
+      // Base e pés da mesa
+      const baseMesh = new THREE.Mesh(new THREE.BoxGeometry(TABLE_W + 0.8, 0.7, TABLE_H + 0.8), woodMat);
+      baseMesh.position.y = -0.55;
+      baseMesh.receiveShadow = true;
+      scene.add(baseMesh);
+
+      [[-5.8, -2.5], [5.8, -2.5], [-5.8, 2.5], [5.8, 2.5]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.3, 3.6, 16), woodMat);
+        leg.position.set(lx, -2.5, lz);
+        leg.castShadow = true;
+        scene.add(leg);
+      });
+
+      // 6 Caçapas e cantoneiras douradas
+      const pocketMat = new THREE.MeshBasicMaterial({ color: 0x050505 });
+      POCKETS.forEach(p => {
+        const hole = new THREE.Mesh(new THREE.CylinderGeometry(POCKET_R, POCKET_R * 0.85, 0.26, 20), pocketMat);
+        hole.position.set(p.x, -0.05, p.z);
+        scene.add(hole);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(POCKET_R, 0.05, 8, 20), brassMat);
+        rim.rotation.x = Math.PI / 2;
+        rim.position.set(p.x, 0.05, p.z);
+        scene.add(rim);
+      });
+
+      // =========================================================================
+      // AMBIENTE NATALINO 3D (Chão, Árvore, Presentes, Lareira, Neve)
+      // =========================================================================
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(60, 60),
+        new THREE.MeshStandardMaterial({ color: 0x261710, roughness: 0.75 })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.y = -4.2;
+      floor.receiveShadow = true;
+      scene.add(floor);
+
+      // Árvore de Natal 3D
+      const treeGroup = new THREE.Group();
+      treeGroup.position.set(11.2, -4.2, -7.2);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 1.5, 12), woodMat);
+      trunk.position.y = 0.75;
+      treeGroup.add(trunk);
+
+      const foliageMat = new THREE.MeshStandardMaterial({ color: 0x0f5132, roughness: 0.8 });
+      [[2.5, 3.2, 2.2], [1.9, 2.7, 4.1], [1.3, 2.2, 5.7]].forEach(([r, h, y]) => {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 14), foliageMat);
+        cone.position.y = y;
+        cone.castShadow = true;
+        treeGroup.add(cone);
+      });
+
+      // Estrela dourada
+      const starMesh = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.45, 0),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.9 })
+      );
+      starMesh.position.y = 7.15;
+      treeGroup.add(starMesh);
+
+      // Bolinhas pisca-pisca na árvore
+      const treeLights = [];
+      const ornamentColors = [0xef4444, 0xfacc15, 0x38bdf8, 0xf472b6];
+      for (let i = 0; i < 20; i++) {
+        const angle = (i / 20) * Math.PI * 6;
+        const height = 1.6 + (i / 20) * 4.4;
+        const radius = 2.15 - (height - 1.6) * 0.36;
+        const col = ornamentColors[i % ornamentColors.length];
+        const orn = new THREE.Mesh(
+          new THREE.SphereGeometry(0.14, 10, 10),
+          new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.8 })
+        );
+        orn.position.set(Math.cos(angle) * radius, height, Math.sin(angle) * radius);
+        treeGroup.add(orn);
+        treeLights.push(orn);
+      }
+      scene.add(treeGroup);
+
+      // Presentes ao redor da árvore
+      [
+        { x: 9.8, z: -5.4, w: 1.1, h: 0.9, c: 0xdc2626 },
+        { x: 11.7, z: -4.9, w: 0.9, h: 1.1, c: 0x2563eb },
+        { x: 10.6, z: -4.3, w: 0.85, h: 0.75, c: 0xeab308 }
+      ].forEach(g => {
+        const box = new THREE.Mesh(new THREE.BoxGeometry(g.w, g.h, g.w), new THREE.MeshStandardMaterial({ color: g.c, roughness: 0.45 }));
+        box.position.set(g.x, -4.2 + g.h / 2, g.z);
+        box.castShadow = true;
+        scene.add(box);
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(g.w + 0.04, g.h + 0.04, 0.14), brassMat);
+        rib.position.copy(box.position);
+        scene.add(rib);
+      });
+
+      // Lareira acolhedora ao fundo
+      const fpGroup = new THREE.Group();
+      fpGroup.position.set(-10.5, -4.2, -9.5);
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9 });
+      const mantle = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.6, 1.4), stoneMat);
+      mantle.position.y = 1.8;
+      fpGroup.add(mantle);
+      const fireBox = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.8, 1.5), new THREE.MeshBasicMaterial({ color: 0x111111 }));
+      fireBox.position.set(0, 1.0, 0.1);
+      fpGroup.add(fireBox);
+      const flameMesh = new THREE.Mesh(
+        new THREE.ConeGeometry(0.65, 1.25, 8),
+        new THREE.MeshBasicMaterial({ color: 0xff7b29 })
+      );
+      flameMesh.position.set(0, 0.85, 0.25);
+      fpGroup.add(flameMesh);
+      scene.add(fpGroup);
+
+      // Partículas de Neve caindo
+      const snowCount = 260;
+      const snowPos = new Float32Array(snowCount * 3);
+      for (let i = 0; i < snowCount; i++) {
+        snowPos[i * 3] = (Math.random() - 0.5) * 44;
+        snowPos[i * 3 + 1] = Math.random() * 18 - 2;
+        snowPos[i * 3 + 2] = (Math.random() - 0.5) * 32;
+      }
+      const snowGeo = new THREE.BufferGeometry();
+      snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+      const snowMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.16, transparent: true, opacity: 0.78 });
+      const snowParticles = new THREE.Points(snowGeo, snowMat);
+      scene.add(snowParticles);
+
+      // =========================================================================
+      // TACO 3D E LINHA GUIA DE MIRA
+      // =========================================================================
+      const cueGroup = new THREE.Group();
+      const cueShaftMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.032, 0.068, 5.2, 16),
+        new THREE.MeshStandardMaterial({ color: 0xdeb887, roughness: 0.3, metalness: 0.1 })
+      );
+      cueShaftMesh.rotation.z = Math.PI / 2;
+      cueShaftMesh.position.x = -2.6;
+      cueGroup.add(cueShaftMesh);
+
+      const cueButtMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.068, 0.082, 1.6, 16),
+        new THREE.MeshStandardMaterial({ color: 0x2a1408, roughness: 0.4 })
+      );
+      cueButtMesh.rotation.z = Math.PI / 2;
+      cueButtMesh.position.x = -5.9;
+      cueGroup.add(cueButtMesh);
+
+      const cueTipMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.031, 0.032, 0.14, 12),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.6 })
+      );
+      cueTipMesh.rotation.z = Math.PI / 2;
+      cueTipMesh.position.x = 0.06;
+      cueGroup.add(cueTipMesh);
+
+      cueGroup.position.y = BALL_R;
+      scene.add(cueGroup);
+
+      // Linha de mira
+      const aimLineGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, BALL_R, 0),
+        new THREE.Vector3(5, BALL_R, 0)
+      ]);
+      const aimLineMat = new THREE.LineDashedMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.72,
+        dashSize: 0.25,
+        gapSize: 0.15
+      });
+      const aimLine = new THREE.Line(aimLineGeo, aimLineMat);
+      scene.add(aimLine);
+
+      // =========================================================================
+      // CRIAÇÃO E POSICIONAMENTO DAS 16 BOLAS
+      // =========================================================================
+      const ballGeo = new THREE.SphereGeometry(BALL_R, 32, 32);
+
+      function setupBalls() {
+        balls.forEach(b => scene.remove(b.mesh));
+        balls = [];
+        pocketedThisTurn = [];
+        cueBallPocketedThisTurn = false;
+        isSimulating = false;
+        gameOver = false;
+        currentPlayer = 1;
+        playerGroups = { 1: null, 2: null };
+        scores = { 1: 0, 2: 0 };
+
+        // Bola branca (0)
+        const cMesh = new THREE.Mesh(ballGeo, new THREE.MeshStandardMaterial({
+          map: createBallTexture(0, activeBallSkin),
+          roughness: 0.12,
+          metalness: 0.08
+        }));
+        cMesh.castShadow = true;
+        cMesh.position.set(-HALF_W * 0.52, BALL_R, 0);
+        scene.add(cMesh);
+        cueBall = { id: 0, x: -HALF_W * 0.52, z: 0, vx: 0, vz: 0, pocketed: false, mesh: cMesh };
+        balls.push(cueBall);
+
+        // Triângulo de 15 bolas
+        const order = [1, 9, 2, 10, 8, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15];
+        const startX = HALF_W * 0.44;
+        const dx = BALL_R * 1.76;
+        const dz = BALL_R * 2.04;
+        let idx = 0;
+
+        for (let row = 0; row < 5; row++) {
+          for (let col = 0; col <= row; col++) {
+            const num = order[idx++];
+            const bx = startX + row * dx;
+            const bz = (col - row / 2) * dz;
+            const mesh = new THREE.Mesh(ballGeo, new THREE.MeshStandardMaterial({
+              map: createBallTexture(num, activeBallSkin),
+              roughness: activeBallSkin === 'gold' ? 0.18 : 0.12,
+              metalness: activeBallSkin === 'gold' ? 0.72 : 0.08
+            }));
+            mesh.castShadow = true;
+            mesh.position.set(bx, BALL_R, bz);
+            scene.add(mesh);
+            balls.push({ id: num, x: bx, z: bz, vx: 0, vz: 0, pocketed: false, mesh });
+          }
+        }
+
+        aimAngle = 0;
+        updateHUD();
+        document.getElementById('gameOverModal').classList.add('hidden');
+        document.getElementById('gameOverModal').classList.remove('flex');
+      }
+
+      // =========================================================================
+      // SKINS EM TEMPO REAL
+      // =========================================================================
+      function applyCueSkin(id) {
+        activeCueSkin = id;
+        cueShaftMesh.material.map = null;
+        cueShaftMesh.material.color.setHex(0xdeb887);
+        cueShaftMesh.material.metalness = 0.1;
+        cueShaftMesh.material.roughness = 0.3;
+        cueButtMesh.material.color.setHex(0x2a1408);
+        cueTipMesh.material.color.setHex(0x0284c7);
+
+        if (id === 'candy') {
+          cueShaftMesh.material.map = createCueCandyTexture();
+          cueShaftMesh.material.color.setHex(0xffffff);
+          cueButtMesh.material.color.setHex(0xb91c1c);
+          cueTipMesh.material.color.setHex(0xfacc15);
+        } else if (id === 'gold') {
+          cueShaftMesh.material.color.setHex(0xfacc15);
+          cueShaftMesh.material.metalness = 0.85;
+          cueShaftMesh.material.roughness = 0.18;
+          cueButtMesh.material.color.setHex(0x78350f);
+          cueTipMesh.material.color.setHex(0xfef08a);
+        } else if (id === 'ice') {
+          cueShaftMesh.material.color.setHex(0x7dd3fc);
+          cueShaftMesh.material.metalness = 0.35;
+          cueShaftMesh.material.roughness = 0.12;
+          cueButtMesh.material.color.setHex(0x0c4a6e);
+          cueTipMesh.material.color.setHex(0xe2e8f0);
+        } else if (id === 'carbon') {
+          cueShaftMesh.material.color.setHex(0x1f2937);
+          cueShaftMesh.material.metalness = 0.4;
+          cueShaftMesh.material.roughness = 0.55;
+          cueButtMesh.material.color.setHex(0x09090b);
+          cueTipMesh.material.color.setHex(0xef4444);
+        }
+        cueShaftMesh.material.needsUpdate = true;
+        cueButtMesh.material.needsUpdate = true;
+        cueTipMesh.material.needsUpdate = true;
+        syncSkinSelectionUI();
+      }
+
+      function applyBallSkin(id) {
+        activeBallSkin = id;
+        balls.forEach(b => {
+          b.mesh.material.map = createBallTexture(b.id, id);
+          b.mesh.material.metalness = id === 'gold' ? 0.72 : 0.08;
+          b.mesh.material.roughness = id === 'gold' ? 0.18 : 0.12;
+          b.mesh.material.needsUpdate = true;
+        });
+        syncSkinSelectionUI();
+      }
+
+      function applyFeltSkin(id) {
+        activeFeltSkin = id;
+        const found = FELT_SKINS.find(f => f.id === id) || FELT_SKINS[0];
+        feltMaterial.map = createFeltTexture(found.hex);
+        feltMaterial.needsUpdate = true;
+        syncSkinSelectionUI();
+      }
+
+      function syncSkinSelectionUI() {
+        const cueObj = CUE_SKINS.find(s => s.id === activeCueSkin) || CUE_SKINS[0];
+        const lbl = document.getElementById('menuSelectedCueLabel');
+        if (lbl) lbl.textContent = cueObj.label;
+
+        document.querySelectorAll('[data-cue-id]').forEach(el => {
+          const active = el.getAttribute('data-cue-id') === activeCueSkin;
+          el.classList.toggle('border-amber-400', active);
+          el.classList.toggle('ring-2', active);
+          el.classList.toggle('ring-amber-400/60', active);
+          el.classList.toggle('bg-amber-500/20', active);
+          el.classList.toggle('border-slate-600/80', !active);
+          el.classList.toggle('bg-slate-800/80', !active);
+        });
+        document.querySelectorAll('[data-ball-id]').forEach(el => {
+          const active = el.getAttribute('data-ball-id') === activeBallSkin;
+          el.classList.toggle('border-amber-400', active);
+          el.classList.toggle('bg-amber-500/20', active);
+          el.classList.toggle('border-slate-600/80', !active);
+          el.classList.toggle('bg-slate-800/80', !active);
+        });
+        document.querySelectorAll('[data-felt-id]').forEach(el => {
+          const active = el.getAttribute('data-felt-id') === activeFeltSkin;
+          el.classList.toggle('border-amber-400', active);
+          el.classList.toggle('bg-amber-500/20', active);
+          el.classList.toggle('border-slate-600/80', !active);
+          el.classList.toggle('bg-slate-800/80', !active);
+        });
+      }
+
+      function buildSkinsUI() {
+        ['menuCueSkinsList', 'modalCueSkinsList'].forEach(id => {
+          const box = document.getElementById(id);
+          box.innerHTML = '';
+          CUE_SKINS.forEach(s => {
+            const btn = document.createElement('button');
+            btn.setAttribute('data-cue-id', s.id);
+            btn.className = 'text-left p-2 rounded-xl border border-slate-600/80 bg-slate-800/80 hover:bg-slate-700/90 transition cursor-pointer flex flex-col gap-1';
+            btn.innerHTML = `
+              <div class="w-full h-3 rounded-full border border-white/25" style="background: ${s.preview};"></div>
+              <div class="text-[10px] font-extrabold text-amber-100 leading-tight">${s.label}</div>
+              <div class="text-[9px] text-slate-300 leading-tight">${s.desc}</div>
+            `;
+            btn.onclick = () => { applyCueSkin(s.id); showToast('Taco: ' + s.label); };
+            box.appendChild(btn);
+          });
+        });
+
+        ['menuBallSkinsList', 'modalBallSkinsList'].forEach(id => {
+          const box = document.getElementById(id);
+          box.innerHTML = '';
+          BALL_SKINS.forEach(s => {
+            const btn = document.createElement('button');
+            btn.setAttribute('data-ball-id', s.id);
+            btn.className = 'px-2.5 py-1.5 rounded-xl border border-slate-600/80 bg-slate-800/80 hover:bg-slate-700/90 text-[11px] font-bold text-slate-100 transition cursor-pointer';
+            btn.textContent = s.label;
+            btn.onclick = () => { applyBallSkin(s.id); showToast('Bolas: ' + s.label); };
+            box.appendChild(btn);
+          });
+        });
+
+        ['menuFeltSkinsList', 'modalFeltSkinsList'].forEach(id => {
+          const box = document.getElementById(id);
+          box.innerHTML = '';
+          FELT_SKINS.forEach(s => {
+            const btn = document.createElement('button');
+            btn.setAttribute('data-felt-id', s.id);
+            btn.className = 'px-2 py-1.5 rounded-xl border border-slate-600/80 bg-slate-800/80 hover:bg-slate-700/90 text-[11px] font-bold text-slate-100 transition cursor-pointer flex items-center justify-center gap-1';
+            btn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full border border-white/40" style="background:${s.hex};"></span>${s.label}`;
+            btn.onclick = () => { applyFeltSkin(s.id); showToast('Feltro: ' + s.label); };
+            box.appendChild(btn);
+          });
+        });
+
+        syncSkinSelectionUI();
+      }
+
+      // =========================================================================
+      // FÍSICA E REGRAS DA BOLA 8
+      // =========================================================================
+      function shootCueBall(angle, powerPct, fromRemote) {
+        if (isSimulating || gameOver || !cueBall || cueBall.pocketed) return;
+        const speed = 0.08 + (powerPct / 100) * 0.44;
+        cueBall.vx = Math.cos(angle) * speed;
+        cueBall.vz = Math.sin(angle) * speed;
+        cueShotAnim = 1.0;
+        isSimulating = true;
+        pocketedThisTurn = [];
+        cueBallPocketedThisTurn = false;
+        playCueHitSound(powerPct / 100);
+
+        if (gameMode === 'online' && !fromRemote && broadcastChan) {
+          broadcastChan.postMessage({ type: 'shot', angle, powerPct, player: currentPlayer });
+        }
+      }
+
+      function stepPhysics() {
+        if (!isSimulating) return;
+        let moving = false;
+
+        // Movimentação e atrito
+        for (let i = 0; i < balls.length; i++) {
+          const b = balls[i];
+          if (b.pocketed) continue;
+
+          b.x += b.vx;
+          b.z += b.vz;
+
+          // Rotação visual da esfera
+          b.mesh.rotation.z -= b.vx / BALL_R;
+          b.mesh.rotation.x += b.vz / BALL_R;
+
+          // Colisão com tabelas
+          if (b.x - BALL_R < -HALF_W) { b.x = -HALF_W + BALL_R; b.vx = Math.abs(b.vx) * WALL_BOUNCE; playRailSound(Math.abs(b.vx)); }
+          if (b.x + BALL_R > HALF_W)  { b.x = HALF_W - BALL_R;  b.vx = -Math.abs(b.vx) * WALL_BOUNCE; playRailSound(Math.abs(b.vx)); }
+          if (b.z - BALL_R < -HALF_H) { b.z = -HALF_H + BALL_R; b.vz = Math.abs(b.vz) * WALL_BOUNCE; playRailSound(Math.abs(b.vz)); }
+          if (b.z + BALL_R > HALF_H)  { b.z = HALF_H - BALL_R;  b.vz = -Math.abs(b.vz) * WALL_BOUNCE; playRailSound(Math.abs(b.vz)); }
+
+          // Verifica caçapas
+          for (let p = 0; p < POCKETS.length; p++) {
+            const pk = POCKETS[p];
+            const dist = Math.hypot(b.x - pk.x, b.z - pk.z);
+            if (dist < POCKET_R) {
+              b.pocketed = true;
+              b.vx = 0; b.vz = 0;
+              b.mesh.visible = false;
+              playPocketSound();
+              if (b.id === 0) {
+                cueBallPocketedThisTurn = true;
+              } else {
+                pocketedThisTurn.push(b.id);
+              }
+              break;
+            }
+          }
+
+          b.vx *= FRICTION;
+          b.vz *= FRICTION;
+          const spd = Math.hypot(b.vx, b.vz);
+          if (spd < STOP_SPEED) {
+            b.vx = 0; b.vz = 0;
+          } else {
+            moving = true;
+          }
+          b.mesh.position.set(b.x, BALL_R, b.z);
+        }
+
+        // Colisão elástica entre bolas
+        for (let i = 0; i < balls.length; i++) {
+          const a = balls[i];
+          if (a.pocketed) continue;
+          for (let j = i + 1; j < balls.length; j++) {
+            const b = balls[j];
+            if (b.pocketed) continue;
+            const dx = b.x - a.x;
+            const dz = b.z - a.z;
+            const dist = Math.hypot(dx, dz);
+            const minDist = BALL_R * 2;
+            if (dist > 0 && dist < minDist) {
+              const nx = dx / dist;
+              const nz = dz / dist;
+              const overlap = (minDist - dist) / 2;
+              a.x -= nx * overlap; a.z -= nz * overlap;
+              b.x += nx * overlap; b.z += nz * overlap;
+
+              const dvx = a.vx - b.vx;
+              const dvz = a.vz - b.vz;
+              const vn = dvx * nx + dvz * nz;
+              if (vn > 0) {
+                const imp = vn * 0.96;
+                a.vx -= imp * nx; a.vz -= imp * nz;
+                b.vx += imp * nx; b.vz += imp * nz;
+                if (imp > 0.03) playBallClickSound(imp);
+              }
+            }
+          }
+        }
+
+        if (!moving) {
+          isSimulating = false;
+          endTurn();
+        }
+      }
+
+      function endTurn() {
+        // Verifica se a Bola 8 foi encaçapada
+        if (pocketedThisTurn.includes(8)) {
+          const targetGroup = playerGroups[currentPlayer];
+          const remainingOwn = balls.filter(b =>
+            !b.pocketed && b.id !== 0 && b.id !== 8 &&
+            ((targetGroup === 'solid' && b.id < 8) || (targetGroup === 'stripe' && b.id > 8))
+          ).length;
+
+          const winner = (!cueBallPocketedThisTurn && targetGroup && remainingOwn === 0)
+            ? currentPlayer
+            : (currentPlayer === 1 ? 2 : 1);
+          finishGame(winner);
+          return;
+        }
+
+        // Atribui grupos na primeira encaçapada
+        let keepTurn = false;
+        pocketedThisTurn.forEach(num => {
+          scores[currentPlayer]++;
+          if (!playerGroups[1] && !playerGroups[2]) {
+            const g = num < 8 ? 'solid' : 'stripe';
+            playerGroups[currentPlayer] = g;
+            playerGroups[currentPlayer === 1 ? 2 : 1] = g === 'solid' ? 'stripe' : 'solid';
+            keepTurn = true;
+          } else {
+            const isOwn = (playerGroups[currentPlayer] === 'solid' && num < 8) ||
+                          (playerGroups[currentPlayer] === 'stripe' && num > 8);
+            if (isOwn) keepTurn = true;
+          }
+        });
+
+        // Recoloca a bola branca se caiu na caçapa
+        if (cueBallPocketedThisTurn) {
+          cueBall.pocketed = false;
+          cueBall.x = -HALF_W * 0.52;
+          cueBall.z = 0;
+          cueBall.vx = 0;
+          cueBall.vz = 0;
+          cueBall.mesh.visible = true;
+          cueBall.mesh.position.set(cueBall.x, BALL_R, cueBall.z);
+          showToast('Falta! Bola branca recolocada.');
+          keepTurn = false;
+        }
+
+        if (!keepTurn) {
+          currentPlayer = currentPlayer === 1 ? 2 : 1;
+        }
+
+        updateHUD();
+
+        // Turno da CPU
+        if (gameMode === 'cpu' && currentPlayer === 2 && !gameOver) {
+          clearTimeout(cpuTimer);
+          cpuTimer = setTimeout(runCPUTurn, 950);
+        }
+      }
+
+      function runCPUTurn() {
+        if (gameOver || isSimulating || currentPlayer !== 2) return;
+        const myGroup = playerGroups[2];
+        let candidates = balls.filter(b => {
+          if (b.pocketed || b.id === 0) return false;
+          if (!myGroup) return b.id !== 8;
+          return myGroup === 'solid' ? b.id < 8 : b.id > 8;
+        });
+        if (candidates.length === 0) {
+          candidates = balls.filter(b => !b.pocketed && b.id === 8);
+        }
+        if (candidates.length === 0) return;
+
+        // Escolhe a bola mais próxima da bola branca
+        candidates.sort((a, b) =>
+          Math.hypot(a.x - cueBall.x, a.z - cueBall.z) - Math.hypot(b.x - cueBall.x, b.z - cueBall.z)
+        );
+        const target = candidates[0];
+        const angleToTarget = Math.atan2(target.z - cueBall.z, target.x - cueBall.x);
+        const slightError = (Math.random() - 0.5) * 0.14;
+        aimAngle = angleToTarget + slightError;
+        shootCueBall(aimAngle, 48 + Math.random() * 32, false);
+      }
+
+      function finishGame(winner) {
+        gameOver = true;
+        const name = winner === 1 ? 'Jogador 1' : (gameMode === 'cpu' ? 'CPU Natalina' : 'Jogador 2');
+        document.getElementById('winnerTitle').textContent = `🏆 ${name} Venceu!`;
+        document.getElementById('winnerDesc').textContent = 'A Bola 8 decidiu a partida natalina!';
+        const modal = document.getElementById('gameOverModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      // =========================================================================
+      // UI E HELPERS
+      // =========================================================================
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 2100);
+      }
+
+      function groupLabel(g) {
+        if (!g) return 'Grupo: Aberto';
+        return g === 'solid' ? 'Grupo: Lisas (1-7)' : 'Grupo: Listradas (9-15)';
+      }
+
+      function updateHUD() {
+        document.getElementById('p1Score').textContent = scores[1];
+        document.getElementById('p2Score').textContent = scores[2];
+        document.getElementById('p2Name').textContent = gameMode === 'cpu' ? 'CPU Natalina' : 'Jogador 2';
+        document.getElementById('p1Group').textContent = groupLabel(playerGroups[1]);
+        document.getElementById('p2Group').textContent = groupLabel(playerGroups[2]);
+
+        const p1Card = document.getElementById('p1Card');
+        const p2Card = document.getElementById('p2Card');
+        p1Card.classList.toggle('border-amber-400/80', currentPlayer === 1);
+        p1Card.classList.toggle('opacity-80', currentPlayer !== 1);
+        p2Card.classList.toggle('border-sky-400/80', currentPlayer === 2);
+        p2Card.classList.toggle('opacity-80', currentPlayer !== 2);
+
+        const turnName = currentPlayer === 1 ? 'Jogador 1' : (gameMode === 'cpu' ? 'CPU Natalina' : 'Jogador 2');
+        document.getElementById('turnText').textContent = `🎄 Vez de: ${turnName}`;
+
+        const badge = document.getElementById('roomBadge');
+        if (gameMode === 'online' && roomCode) {
+          badge.classList.remove('hidden');
+          badge.textContent = `Sala: ${roomCode} (copiar)`;
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+
+      function isMenuOpen() {
+        return !document.getElementById('mainMenuOverlay').classList.contains('hidden');
+      }
+
+      function canInteract() {
+        return !isMenuOpen() && !isSimulating && !gameOver && cueBall && !cueBall.pocketed && (gameMode !== 'cpu' || currentPlayer === 1);
+      }
+
+      function connectOnlineRoom(code) {
+        roomCode = (code || 'NATAL8').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+        if (broadcastChan) broadcastChan.close();
+        if (typeof BroadcastChannel !== 'undefined') {
+          broadcastChan = new BroadcastChannel('sinuca_natal_' + roomCode);
+          broadcastChan.onmessage = ev => {
+            const d = ev.data;
+            if (d && d.type === 'shot') {
+              aimAngle = d.angle;
+              shootCueBall(d.angle, d.powerPct, true);
+            }
+          };
+        }
+        updateHUD();
+        showToast(`Conectado à sala ${roomCode}!`);
+      }
+
+      // =========================================================================
+      // EVENTOS DE MOUSE / TOQUE (Mira + Clique-e-Arraste para Força)
+      // =========================================================================
+      const domEl = renderer.domElement;
+
+      domEl.addEventListener('contextmenu', e => e.preventDefault());
+
+      domEl.addEventListener('pointerdown', e => {
+        ensureAudio();
+        if (e.button === 2) {
+          isRightDragging = true;
+          lastDragX = e.clientX;
+          lastDragY = e.clientY;
+          return;
+        }
+        if (e.button === 0 && canInteract()) {
+          isCharging = true;
+          chargeStartY = e.clientY;
+          chargePower = 0;
+          updatePowerUI(0);
+        }
+      });
+
+      window.addEventListener('pointermove', e => {
+        if (isRightDragging) {
+          const dx = e.clientX - lastDragX;
+          const dy = e.clientY - lastDragY;
+          orbitYaw -= dx * 0.008;
+          orbitPitch = Math.max(0.22, Math.min(1.42, orbitPitch + dy * 0.006));
+          lastDragX = e.clientX;
+          lastDragY = e.clientY;
+          return;
+        }
+
+        if (isCharging && canInteract()) {
+          // Puxar para baixo carrega a força de 0% a 100%
+          const dy = e.clientY - chargeStartY;
+          chargePower = Math.max(0, Math.min(100, (dy / 180) * 100));
+          updatePowerUI(chargePower);
+          return;
+        }
+
+        if (canInteract()) {
+          // Mover o mouse gira a mira suavemente
+          aimAngle += e.movementX * 0.0055;
+        }
+      });
+
+      window.addEventListener('pointerup', e => {
+        if (e.button === 2) {
+          isRightDragging = false;
+          return;
+        }
+        if (isCharging) {
+          isCharging = false;
+          const finalPower = chargePower;
+          chargePower = 0;
+          updatePowerUI(0);
+          if (finalPower >= 5 && canInteract()) {
+            shootCueBall(aimAngle, finalPower, false);
+          } else if (finalPower > 0) {
+            showToast('Tacada cancelada (força < 5%)');
+          }
+        }
+      });
+
+      function updatePowerUI(pct) {
+        const rounded = Math.round(pct);
+        document.getElementById('powerBarFill').style.height = rounded + '%';
+        document.getElementById('powerPctLabel').textContent = rounded + '%';
+      }
+
+      // =========================================================================
+      // BOTÕES DO MENU E HUD
+      // =========================================================================
+      document.querySelectorAll('.mode-select-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          gameMode = btn.getAttribute('data-mode');
+          document.querySelectorAll('.mode-select-btn').forEach(b => {
+            const active = b === btn;
+            b.classList.toggle('border-amber-400', active);
+            b.classList.toggle('bg-amber-500/20', active);
+            b.classList.toggle('text-amber-100', active);
+            b.classList.toggle('border-slate-600/80', !active);
+            b.classList.toggle('bg-slate-800/80', !active);
+            b.classList.toggle('text-slate-200', !active);
+          });
+          document.getElementById('onlineRoomPanel').classList.toggle('hidden', gameMode !== 'online');
+          updateHUD();
+        });
+      });
+
+      document.getElementById('createRoomBtn').addEventListener('click', () => {
+        const code = document.getElementById('roomCodeInput').value.trim() || ('NATAL' + Math.floor(10 + Math.random() * 89));
+        document.getElementById('roomCodeInput').value = code;
+        connectOnlineRoom(code);
+      });
+
+      document.getElementById('roomBadge').addEventListener('click', () => {
+        if (!roomCode) return;
+        const ta = document.createElement('textarea');
+        ta.value = roomCode;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); showToast('Código copiado: ' + roomCode); } catch (e) {}
+        document.body.removeChild(ta);
+      });
+
+      document.getElementById('startGameBtn').addEventListener('click', () => {
+        ensureAudio();
+        if (gameMode === 'online' && !roomCode) {
+          connectOnlineRoom(document.getElementById('roomCodeInput').value.trim() || 'NATAL8');
+        }
+        document.getElementById('mainMenuOverlay').classList.add('hidden');
+        updateHUD();
+      });
+
+      document.getElementById('menuBtn').addEventListener('click', () => {
+        document.getElementById('mainMenuOverlay').classList.remove('hidden');
+      });
+
+      document.getElementById('camToggleBtn').addEventListener('click', () => {
+        const nextIdx = (CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length;
+        camMode = CAM_MODES[nextIdx];
+        document.getElementById('camToggleBtn').textContent = CAM_LABELS[camMode];
+      });
+
+      const skinsModal = document.getElementById('skinsModal');
+      document.getElementById('openSkinsBtn').addEventListener('click', () => {
+        skinsModal.classList.remove('hidden'); skinsModal.classList.add('flex');
+      });
+      document.getElementById('closeSkinsBtn').addEventListener('click', () => {
+        skinsModal.classList.add('hidden'); skinsModal.classList.remove('flex');
+      });
+
+      document.getElementById('soundBtn').addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        document.getElementById('soundBtn').textContent = soundEnabled ? '🔊 Som: ON' : '🔇 Som: OFF';
+      });
+
+      document.getElementById('jingleBtn').addEventListener('click', toggleJingles);
+
+      document.getElementById('resetBtn').addEventListener('click', setupBalls);
+      document.getElementById('playAgainBtn').addEventListener('click', setupBalls);
+      document.getElementById('backToMenuFromEndBtn').addEventListener('click', () => {
+        document.getElementById('gameOverModal').classList.add('hidden');
+        document.getElementById('gameOverModal').classList.remove('flex');
+        document.getElementById('mainMenuOverlay').classList.remove('hidden');
+        setupBalls();
+      });
+
+      // Redimensionamento Responsivo
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // =========================================================================
+      // LOOP PRINCIPAL DE ANIMAÇÃO
+      // =========================================================================
+      const targetPos = new THREE.Vector3();
+      const lookPos = new THREE.Vector3();
+
+      function updateCueAndCamera(time) {
+        // Animação natalina (lareira, pisca-pisca, neve)
+        fireplaceLight.intensity = 1.65 + Math.sin(time * 0.008) * 0.28;
+        flameMesh.scale.y = 0.9 + Math.sin(time * 0.012) * 0.16;
+        treeLights.forEach((l, i) => {
+          l.material.emissiveIntensity = 0.45 + 0.55 * Math.abs(Math.sin(time * 0.003 + i));
+        });
+        const sp = snowParticles.geometry.attributes.position.array;
+        for (let i = 0; i < snowCount; i++) {
+          sp[i * 3 + 1] -= 0.025;
+          if (sp[i * 3 + 1] < -4.2) sp[i * 3 + 1] = 16;
+        }
+        snowParticles.geometry.attributes.position.needsUpdate = true;
+
+        // Taco e linha de mira
+        const showCue = cueBall && !cueBall.pocketed && !isSimulating && !gameOver;
+        cueGroup.visible = showCue;
+        aimLine.visible = showCue;
+
+        if (showCue) {
+          const pullBack = 0.52 + (chargePower / 100) * 1.9 - cueShotAnim * 0.6;
+          cueGroup.position.set(
+            cueBall.x - Math.cos(aimAngle) * pullBack,
+            BALL_R + 0.04,
+            cueBall.z - Math.sin(aimAngle) * pullBack
+          );
+          cueGroup.rotation.y = -aimAngle;
+
+          // Atualiza linha de mira
+          const pts = aimLine.geometry.attributes.position.array;
+          pts[0] = cueBall.x; pts[1] = BALL_R; pts[2] = cueBall.z;
+          pts[3] = cueBall.x + Math.cos(aimAngle) * 5.8;
+          pts[4] = BALL_R;
+          pts[5] = cueBall.z + Math.sin(aimAngle) * 5.8;
+          aimLine.geometry.attributes.position.needsUpdate = true;
+          aimLine.computeLineDistances();
+        }
+        if (cueShotAnim > 0) cueShotAnim = Math.max(0, cueShotAnim - 0.08);
+
+        // Câmera suave
+        if (isMenuOpen()) {
+          menuOrbitAngle += 0.0022;
+          targetPos.set(Math.sin(menuOrbitAngle) * 18, 8.2, Math.cos(menuOrbitAngle) * 18);
+          lookPos.set(0, 0, 0);
+        } else if (camMode === 'top') {
+          targetPos.set(0, 22, 0.01);
+          lookPos.set(0, 0, 0);
+        } else if (camMode === 'overview') {
+          targetPos.set(
+            Math.sin(orbitYaw) * Math.cos(orbitPitch) * orbitDist,
+            Math.sin(orbitPitch) * orbitDist,
+            Math.cos(orbitYaw) * Math.cos(orbitPitch) * orbitDist
+          );
+          lookPos.set(0, 0, 0);
+        } else {
+          // Modo padrão: Mira (Segue Taco)
+          if (isSimulating || !cueBall || cueBall.pocketed) {
+            targetPos.set(
+              Math.sin(orbitYaw) * Math.cos(0.75) * 19,
+              Math.sin(0.75) * 19,
+              Math.cos(orbitYaw) * Math.cos(0.75) * 19
+            );
+            lookPos.set(0, 0, 0);
+          } else {
+            const back = 6.8 + (chargePower / 100) * 1.9;
+            const height = 3.1 + (chargePower / 100) * 0.45;
+            targetPos.set(
+              cueBall.x - Math.cos(aimAngle) * back,
+              height,
+              cueBall.z - Math.sin(aimAngle) * back
+            );
+            lookPos.set(
+              cueBall.x + Math.cos(aimAngle) * 4.5,
+              0.2,
+              cueBall.z + Math.sin(aimAngle) * 4.5
+            );
+          }
+        }
+
+        camera.position.lerp(targetPos, isSimulating ? 0.06 : 0.14);
+        currentLookAt.lerp(lookPos, isSimulating ? 0.08 : 0.16);
+        camera.lookAt(currentLookAt);
+      }
+
+      function animate(time) {
+        requestAnimationFrame(animate);
+        stepPhysics();
+        updateCueAndCamera(time || 0);
+        renderer.render(scene, camera);
+      }
+
+      // Inicialização final segura
+      window.addEventListener('load', () => {
+        buildSkinsUI();
+        applyCueSkin('classic');
+        setupBalls();
+        requestAnimationFrame(animate);
+      });
+    })();
+  </script>
+</body>
+</html>
